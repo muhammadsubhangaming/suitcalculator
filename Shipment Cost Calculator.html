@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shipment Cost Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical, exact, a working tool for a seller
+   IDEA: a courier waybill / consignment note — the result is the label you stick on the box
+   PICTURE: the live waybill with barcode and a huge PKR total, beside the inputs
+   COLOUR and TYPE: courier yellow field, label black, paper white; Barlow Condensed + Barlow
+   LAYOUT: inputs left, waybill right; carrier comparison below; editable rate card last */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#5b5b5b,#a8a8a8);
+--y:#ffcc00;--yd:light-dark(#ffcc00,#e0b400);--line:light-dark(#d9d9d9,#333);--card:light-dark(#fff,#1b1b1b);--field:light-dark(#f6f6f6,#222);--acc:light-dark(#c8102e,#ff5a6e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--yd);color:#111}
+h1{font:800 clamp(32px,5vw,52px)/1.05 "Barlow Condensed",sans-serif;margin:0 0 6px;text-wrap:balance}
+h2{font:800 28px/1.1 "Barlow Condensed",sans-serif;margin:0 0 6px}
+.lede{margin:0;max-width:68ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:28px;margin-top:24px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.wb{order:-1}}
+form{background:#fff;color:#111;border-radius:14px;padding:20px;display:grid;gap:14px;box-shadow:0 2px 0 #0002}
+:root[data-theme=dark] form,:root:not([data-theme=light]) form{background:var(--card);color:var(--ink)}
+@media(prefers-color-scheme:light){:root:not([data-theme=dark]) form{background:#fff;color:#111}}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+label{display:grid;gap:4px;font-weight:600;font-size:14px}
+input,select{font:500 16px Barlow,sans-serif;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.hint{font-weight:400;color:var(--mut);font-size:13px}
+fieldset{border:1.5px dashed var(--line);border-radius:10px;padding:10px 12px;margin:0}
+legend{font-weight:600;font-size:14px;padding:0 4px}
+.wb{background:#fff;color:#111;border:2px solid #111;border-radius:6px;box-shadow:8px 8px 0 #111;position:relative;overflow:hidden}
+.wb header{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#111;color:var(--y);padding:10px 16px;font:800 22px "Barlow Condensed",sans-serif}
+.wb header small{font:500 13px Barlow,sans-serif;color:#fff}
+.wb .sec{padding:12px 16px;border-bottom:2px solid #111}
+.carrier{font:800 34px/1 "Barlow Condensed",sans-serif}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin-top:6px}
+.meta b{font-weight:600}
+.lines{width:100%;border-collapse:collapse;font-size:15px}
+.lines td{padding:5px 0;border-bottom:1px dotted #999}
+.lines td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.total{display:flex;justify-content:space-between;align-items:end;gap:10px;background:var(--y);padding:14px 16px;border-bottom:2px solid #111}
+.total span{font:600 16px Barlow,sans-serif}
+.total output{font:800 clamp(38px,6vw,64px)/1 "Barlow Condensed",sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{padding:12px 16px;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.bar svg{height:46px;width:220px;max-width:60%}
+button{font:600 15px Barlow,sans-serif;min-height:44px;padding:8px 16px;border-radius:8px;border:2px solid #111;background:#111;color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--ink)}
+.wb button.ghost{color:#111;border-color:#111}
+table.cmp{width:100%;border-collapse:collapse;font-size:15px}
+.cmp th,.cmp td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
+.cmp th{font-size:13px;color:var(--mut);font-weight:600}
+.cmp .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cmp tbody tr{cursor:pointer}.cmp tbody tr:hover{background:var(--field)}
+.cmp tr.sel{background:light-dark(#fff6cc,#3a3205)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;background:var(--ink);color:var(--bg);margin-inline-start:6px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.tabs button[aria-pressed=true]{background:var(--y);color:#111;border-color:#111}
+.tabs button[aria-pressed=false]{background:transparent;color:var(--ink);border-color:var(--line)}
+.rates input{min-height:40px;padding:6px 8px;font-size:15px}
+.rates td{padding:6px 4px;border-bottom:1px solid var(--line)}
+.note{font-size:14px;color:var(--mut);max-width:80ch}
+.links{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:15px}
+a{color:var(--acc)}
+.scroll{overflow-x:auto}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band top"><div class="wrap">
+<h1>Shipment cost calculator</h1>
+<p class="lede">Enter the product price, artist charges, packing charges and parcel weight. Every courier is priced for your weight, with delivery days, and the total is summed in PKR.</p>
+
+<div class="grid">
+<form id="f" autocomplete="off">
+  <div class="row">
+    <label>Product price<input id="price" type="number" min="0" step="any" inputmode="decimal" value="4500"></label>
+    <label>Currency<select id="cur"><option>PKR</option><option>USD</option><option>GBP</option><option>EUR</option><option>AED</option></select></label>
+    <label>Quantity<input id="qty" type="number" min="1" step="1" value="1"></label>
+  </div>
+  <label id="fxl" hidden>Exchange rate (1 <span id="fxc">USD</span> = ? PKR)<input id="fx" type="number" min="0" step="any"><span class="hint">Check today's interbank rate and adjust.</span></label>
+  <div class="row">
+    <label>Artist charges (PKR)<input id="art" type="number" min="0" step="any" value="1500"></label>
+    <label>Packing charges (PKR)<input id="pack" type="number" min="0" step="any" value="250"></label>
+    <label>Weight (KG)<input id="kg" type="number" min="0" step="any" value="1.5"></label>
+  </div>
+  <fieldset><legend>Box size, optional (cm) — for volumetric weight</legend>
+    <div class="row" style="grid-template-columns:repeat(3,minmax(0,1fr))"><label>Length<input id="L" type="number" min="0" step="any" placeholder="0"></label><label>Width<input id="W" type="number" min="0" step="any" placeholder="0"></label><label>Height<input id="H" type="number" min="0" step="any" placeholder="0"></label></div>
+  </fieldset>
+  <div class="row">
+    <label>Destination<select id="zone"><option value="dom">Within Pakistan</option><option value="intl">International</option></select></label>
+    <label>Tax / GST on total (%)<input id="tax" type="number" min="0" step="any" value="0"></label>
+  </div>
+  <label>Shipping company<select id="car"></select></label>
+</form>
+
+<article class="wb" aria-live="polite">
+  <header>CONSIGNMENT NOTE <small id="date"></small></header>
+  <div class="sec"><div class="carrier" id="wCar">—</div>
+    <div class="meta"><span>Delivery: <b id="wDays"></b></span><span>Chargeable weight: <b id="wKg"></b></span><span id="wVol"></span></div></div>
+  <div class="sec"><table class="lines"><tbody id="wLines"></tbody></table></div>
+  <div class="total"><span>Total payable</span><output id="wTot">Rs 0</output></div>
+  <div class="bar"><svg id="bc" viewBox="0 0 220 46" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <button type="button" class="ghost" id="copy">Copy summary</button></div>
+</article>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>All couriers for this parcel</h2>
+<p class="note" id="cmpNote"></p>
+<table class="cmp stack"><thead><tr><th>Shipping company</th><th>Delivery days</th><th class="n">Shipping</th><th class="n">Total (PKR)</th></tr></thead><tbody id="cmp"></tbody></table>
+</div></section>
+
+<section class="band" style="background:var(--field)"><div class="wrap">
+<h2>Courier rate card</h2>
+<p class="note">Rates are in PKR. Shipping = first-KG rate + additional-KG rate × each extra KG (rounded up to 0.5 KG), plus fuel surcharge. <b>The starting figures are estimates</b>, not official tariffs: carriers don't publish live public rate feeds, so replace them with the quote from your courier. Your edits are saved in this browser.</p>
+<div class="tabs"><button type="button" data-z="dom" aria-pressed="true">Within Pakistan</button><button type="button" data-z="intl" aria-pressed="false">International</button>
+<button type="button" class="ghost" id="add">Add courier</button><button type="button" class="ghost" id="reset">Restore defaults</button></div>
+<div class="scroll"><table class="rates" style="width:100%;min-width:720px;border-collapse:collapse"><thead><tr style="text-align:left;font-size:13px;color:var(--mut)"><th>Company</th><th>Days</th><th>First KG (Rs)</th><th>Each extra KG (Rs)</th><th>Fuel %</th><th></th></tr></thead><tbody id="rt"></tbody></table></div>
+<h2 style="margin-top:28px">Get the official rate</h2>
+<div class="links">
+<a href="https://www.tcsexpress.com/rate-calculator">TCS rate calculator</a>
+<a href="https://leopardscourier.com">Leopards Courier</a>
+<a href="https://www.mnp.com.pk">M&amp;P</a>
+<a href="https://www.pakpost.gov.pk">Pakistan Post</a>
+<a href="https://www.dhl.com/pk-en/home.html">DHL Pakistan</a>
+<a href="https://www.fedex.com/en-pk/home.html">FedEx Pakistan</a>
+<a href="https://www.aramex.com/pk/en">Aramex Pakistan</a>
+<a href="https://www.google.com/search?q=USD+to+PKR">Today's exchange rate</a>
+</div>
+</div></section>
+<div id="toast" role="status"></div>
+
+<script>{
+const DEF={dom:[
+ {n:"TCS Overnight",d:"1–2 days",f:450,a:400,s:0},
+ {n:"Leopards Overnight",d:"1–2 days",f:380,a:330,s:0},
+ {n:"M&P Express",d:"1–3 days",f:300,a:250,s:0},
+ {n:"TCS Overland",d:"3–5 days",f:350,a:150,s:0},
+ {n:"Leopards Overland",d:"3–5 days",f:320,a:130,s:0},
+ {n:"Pakistan Post UMS",d:"2–4 days",f:250,a:150,s:0}],
+intl:[
+ {n:"DHL Express",d:"3–5 days",f:14000,a:4500,s:0},
+ {n:"FedEx International Priority",d:"3–6 days",f:13000,a:4200,s:0},
+ {n:"Aramex",d:"5–8 days",f:9000,a:3000,s:0},
+ {n:"Pakistan Post EMS",d:"7–14 days",f:6000,a:2000,s:0}]};
+const FX={PKR:1,USD:281,GBP:356,EUR:305,AED:76.5};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=v=>"Rs "+Math.round(v).toLocaleString("en-PK");
+const num=id=>Math.max(0,parseFloat($(id).value)||0);
+let R,tab="dom",fx={...FX};
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+R=load("shipRates",JSON.parse(JSON.stringify(DEF)));
+fx={...FX,...load("shipFx",{})};
+const inputs=["price","cur","qty","art","pack","kg","L","W","H","zone","tax"];
+const st=load("shipForm",{});inputs.forEach(i=>{if(st[i]!=null)$(i).value=st[i]});
+let selName=st.car||"";
+
+function chargeable(){const kg=num("kg"),vol=num("L")*num("W")*num("H")/5000;return{kg,vol,ch:Math.max(0.5,Math.ceil(Math.max(kg,vol)*2)/2)}}
+function shipCost(c,ch){const base=Number(c.f)+Math.max(0,ch-1)*Number(c.a);return base*(1+Number(c.s||0)/100)}
+function goods(){const c=$("cur").value,r=c==="PKR"?1:(parseFloat($("fx").value)||fx[c]);return num("price")*Math.max(1,num("qty"))*r}
+
+function fillCarriers(){const z=$("zone").value,list=R[z];
+ $("car").innerHTML=list.map((c,i)=>`<option value="${i}">${esc(c.n)} — ${esc(c.d)}</option>`).join("");
+ const i=list.findIndex(c=>c.n===selName);$("car").value=i>=0?i:0}
+
+function calc(){
+ const z=$("zone").value,list=R[z],cur=$("cur").value;
+ $("fxl").hidden=cur==="PKR";$("fxc").textContent=cur;if(cur!=="PKR"&&!$("fx").value)$("fx").value=fx[cur];
+ const {kg,vol,ch}=chargeable(),g=goods(),pk=num("pack"),ar=num("art"),tx=num("tax");
+ const c=list[+$("car").value]||list[0];
+ const totalFor=s=>(g+ar+pk+s)*(1+tx/100);
+ if(c){const s=shipCost(c,ch),t=totalFor(s);
+  $("wCar").textContent=c.n;$("wDays").textContent=c.d;$("wKg").textContent=ch+" KG";
+  $("wVol").textContent=vol>0?`Volumetric: ${vol.toFixed(2)} KG · Actual: ${kg} KG`:"";
+  const rows=[[`Product (${num("qty")||1} × ${cur} ${num("price").toLocaleString()})`,g],["Artist charges",ar],["Packing charges",pk],[`Shipping, ${c.n}`,s]];
+  if(tx>0)rows.push([`Tax ${tx}%`,(g+ar+pk+s)*tx/100]);
+  $("wLines").innerHTML=rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${fmt(r[1])}</td></tr>`).join("");
+  $("wTot").textContent=fmt(t);bars(c.n+ch+Math.round(t))}
+ const ranked=list.map((x,i)=>({x,i,s:shipCost(x,ch)})).sort((a,b)=>a.s-b.s);
+ const fastest=[...list].sort((a,b)=>parseInt(a.d)-parseInt(b.d))[0];
+ $("cmp").innerHTML=ranked.map((r,k)=>`<tr data-i="${r.i}" tabindex="0" class="${r.i==+$("car").value?"sel":""}"><td>${esc(r.x.n)}${k===0?'<span class="tag">Cheapest</span>':""}${r.x===fastest&&k!==0?'<span class="tag">Fastest</span>':""}</td><td>${esc(r.x.d)}</td><td class="n">${fmt(r.s)}</td><td class="n"><b>${fmt(totalFor(r.s))}</b></td></tr>`).join("");
+ $("cmpNote").textContent=`Priced for ${ch} KG chargeable weight, ${z==="dom"?"within Pakistan":"international"}. Tap a row to choose that courier.`;
+ const s={};inputs.forEach(i=>s[i]=$(i).value);s.car=c?c.n:"";save("shipForm",s);
+ if(cur!=="PKR"){fx[cur]=parseFloat($("fx").value)||fx[cur];save("shipFx",fx)}
+}
+function bars(seed){let h=0;for(const ch of String(seed))h=(h*31+ch.charCodeAt(0))>>>0;let x=0,o="";
+ while(x<218){h=(Math.imul(h,1103515245)+12345)>>>0;const w=1+(h>>>16)%3;if((h>>>8)%2)o+=`<rect x="${x}" y="0" width="${w}" height="46" fill="#111"/>`;x+=w+1}$("bc").innerHTML=o}
+
+function drawRates(){$("rt").innerHTML=R[tab].map((c,i)=>`<tr data-i="${i}">
+ <td><input data-k="n" value="${esc(c.n)}" aria-label="Company"></td><td><input data-k="d" value="${esc(c.d)}" aria-label="Days" style="width:110px"></td>
+ <td><input data-k="f" type="number" min="0" value="${esc(c.f)}" aria-label="First KG"></td><td><input data-k="a" type="number" min="0" value="${esc(c.a)}" aria-label="Extra KG"></td>
+ <td><input data-k="s" type="number" min="0" value="${esc(c.s)}" aria-label="Fuel %" style="width:80px"></td>
+ <td><button type="button" class="ghost" data-del aria-label="Remove">Remove</button></td></tr>`).join("");
+ document.querySelectorAll(".tabs [data-z]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.z===tab))}
+
+$("rt").addEventListener("input",e=>{const k=e.target.dataset.k;if(!k)return;const i=+e.target.closest("tr").dataset.i;
+ R[tab][i][k]=["f","a","s"].includes(k)?(parseFloat(e.target.value)||0):e.target.value;save("shipRates",R);fillCarriers();calc()});
+$("rt").addEventListener("click",e=>{if(!e.target.closest("[data-del]"))return;if(R[tab].length<2)return toast("Keep at least one courier");
+ R[tab].splice(+e.target.closest("tr").dataset.i,1);save("shipRates",R);drawRates();fillCarriers();calc()});
+document.querySelectorAll(".tabs [data-z]").forEach(b=>b.addEventListener("click",()=>{tab=b.dataset.z;drawRates()}));
+$("add").addEventListener("click",()=>{R[tab].push({n:"New courier",d:"2–3 days",f:0,a:0,s:0});save("shipRates",R);drawRates();fillCarriers();calc()});
+$("reset").addEventListener("click",()=>{R=JSON.parse(JSON.stringify(DEF));save("shipRates",R);drawRates();fillCarriers();calc();toast("Default rates restored")});
+$("f").addEventListener("submit",e=>e.preventDefault());
+$("f").addEventListener("input",e=>{if(e.target.id==="zone"){selName="";fillCarriers()}if(e.target.id==="cur")$("fx").value=fx[$("cur").value]||"";
+ if(e.target.id==="car")selName=R[$("zone").value][+$("car").value].n;calc()});
+const pick=tr=>{if(!tr)return;$("car").value=tr.dataset.i;selName=R[$("zone").value][+tr.dataset.i].n;calc()};
+$("cmp").addEventListener("click",e=>pick(e.target.closest("tr")));
+$("cmp").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick(e.target.closest("tr"))}});
+function toast(m){const t=$("toast");t.textContent=m;t.style.opacity=1;clearTimeout(t._h);t._h=setTimeout(()=>t.style.opacity=0,1800)}
+$("copy").addEventListener("click",async()=>{const lines=[...document.querySelectorAll("#wLines tr")].map(r=>r.cells[0].textContent+": "+r.cells[1].textContent);
+ const txt=[`Courier: ${$("wCar").textContent} (${$("wDays").textContent})`,`Chargeable weight: ${$("wKg").textContent}`,...lines,`TOTAL: ${$("wTot").textContent}`].join("\n");
+ try{await navigator.clipboard.writeText(txt);toast("Summary copied")}catch(e){toast("Copy not allowed here")}});
+const d=new Date();$("date").textContent=d.toLocaleDateString("en-PK",{day:"numeric",month:"short",year:"numeric"});
+drawRates();fillCarriers();calc();
+}</script>
+</body>
+</html>
